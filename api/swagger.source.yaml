@@ -1,0 +1,22 @@
+openapi: 3.0.3
+info:
+  title: ВышМаркет API
+  version: 1.0.0
+  description: Создайте счёт, пополните баланс и оформите заказ с тем же `UserId`. Оплата выполняется асинхронно, её результат доступен в статусе заказа.
+servers:
+  - url: /
+tags:
+  - name: Счета
+  - name: Заказы
+
+paths:
+  /accounts:
+    $ref: 'payments.yaml#/paths/~1accounts'
+  /accounts/top-up:
+    $ref: 'payments.yaml#/paths/~1accounts~1top-up'
+  /accounts/balance:
+    $ref: 'payments.yaml#/paths/~1accounts~1balance'
+  /orders:
+    $ref: 'orders.yaml#/paths/~1orders'
+  /orders/{order_id}:
+    $ref: 'orders.yaml#/paths/~1orders~1{order_id}'

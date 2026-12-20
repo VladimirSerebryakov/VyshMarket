@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: ВышМаркет — Orders Service
+  version: 1.0.0
+  description: Создайте и пополните счёт в Payments Service с тем же `UserId`, затем оформите заказ. Оплата выполняется асинхронно.
+servers:
+  - url: /
+
+paths:
+  /orders:
+    post:
+      operationId: createOrder
+      tags: [Заказы]
+      summary: Создать заказ
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_kopecks, description]
+              properties:
+                amount_kopecks:
+                  $ref: '#/components/schemas/OrderAmount'
+                description:
+                  type: string
+                  example: Студенческий блокнот
+      responses:
+        '201':
+          description: Заказ создан в статусе NEW, оплата запущена асинхронно.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/InvalidOrderRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      operationId: listOrders
+      tags: [Заказы]
+      summary: Получить список заказов пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Заказы пользователя. Если заказов нет, возвращается пустой массив.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/InvalidOrderRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /orders/{order_id}:
+    get:
+      operationId: getOrderStatus
+      tags: [Заказы]
+      summary: Получить статус заказа
+      description: Повторите запрос, если заказ ещё в статусе NEW.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: order_id
+          in: path
+          required: true
+          description: Идентификатор из ответа при создании заказа.
+          schema:
+            $ref: '#/components/schemas/PositiveId'
+      responses:
+        '200':
+          description: Текущий статус заказа.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    $ref: '#/components/schemas/PositiveId'
+                  status:
+                    $ref: '#/components/schemas/OrderStatus'
+              example:
+                id: 1
+                status: FINISHED
+        '400':
+          $ref: '#/components/responses/InvalidOrderRequest'
+        '404':
+          description: У пользователя нет заказа с таким идентификатором.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    UserId:
+      name: UserId
+      in: header
+      required: true
+      description: Идентификатор пользователя.
+      schema:
+        $ref: '#/components/schemas/PositiveId'
+  schemas:
+    PositiveId:
+      type: integer
+      format: int64
+      minimum: 1
+      example: 1
+    OrderAmount:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Сумма заказа в копейках.
+      example: 45000
+    OrderStatus:
+      type: string
+      enum: [NEW, FINISHED, CANCELLED]
+      example: NEW
+    Order:
+      type: object
+      required: [id, user_id, amount_kopecks, description, status]
+      properties:
+        id:
+          $ref: '#/components/schemas/PositiveId'
+        user_id:
+          $ref: '#/components/schemas/PositiveId'
+        amount_kopecks:
+          $ref: '#/components/schemas/OrderAmount'
+        description:
+          type: string
+          example: Студенческий блокнот
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+  responses:
+    InvalidOrderRequest:
+      description: Неверный идентификатор пользователя, параметр пути или тело запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Внутренняя ошибка сервиса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
