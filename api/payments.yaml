@@ -1,0 +1,142 @@
+openapi: 3.0.3
+info:
+  title: ВышМаркет — Payments Service
+  version: 1.0.0
+  description: Создайте счёт и пополните его перед оформлением заказа. Используйте один `UserId` во всех запросах.
+servers:
+  - url: /
+
+paths:
+  /accounts:
+    post:
+      operationId: createAccount
+      tags: [Счета]
+      summary: Создать счёт
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '201':
+          description: Счёт создан с нулевым балансом.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                user_id: 1
+                balance_kopecks: 0
+        '400':
+          $ref: '#/components/responses/InvalidAccountRequest'
+        '409':
+          description: У пользователя уже есть счёт.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /accounts/top-up:
+    post:
+      operationId: topUpAccount
+      tags: [Счета]
+      summary: Пополнить счёт
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount_kopecks]
+              properties:
+                amount_kopecks:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: Сумма пополнения в копейках.
+                  example: 100000
+      responses:
+        '200':
+          description: Счёт после пополнения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/InvalidAccountRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /accounts/balance:
+    get:
+      operationId: getBalance
+      tags: [Счета]
+      summary: Получить баланс счёта
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Текущий баланс счёта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/InvalidAccountRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    UserId:
+      name: UserId
+      in: header
+      required: true
+      description: Идентификатор пользователя.
+      schema:
+        $ref: '#/components/schemas/PositiveId'
+  schemas:
+    PositiveId:
+      type: integer
+      format: int64
+      minimum: 1
+      example: 1
+    Account:
+      type: object
+      required: [user_id, balance_kopecks]
+      properties:
+        user_id:
+          $ref: '#/components/schemas/PositiveId'
+        balance_kopecks:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 100000
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+  responses:
+    InvalidAccountRequest:
+      description: Неверный идентификатор пользователя или тело запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AccountNotFound:
+      description: У пользователя ещё нет счёта.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Внутренняя ошибка сервиса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
